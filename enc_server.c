@@ -7,18 +7,18 @@
 #include <netinet/in.h>
 #include <signal.h>
 
-// Error function used for reporting issues
+// error function used for reporting issues
 void error(const char *msg) {
     perror(msg);
     exit(1);
 } 
 
-// Set up the socket 
+// set up the socket 
 int setupServerSocket(int portNumber) {
-    // Create the socket that will listen for connections
+    // create the socket that will listen for connections
     int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
     if(socketFD < 0)
-        error("SERVER: ERROR opening socket");
+        error("enc_server error: opening socket");
 
     struct sockaddr_in serverAddress;
 
@@ -29,11 +29,11 @@ int setupServerSocket(int portNumber) {
     serverAddress.sin_addr.s_addr = INADDR_ANY;
     serverAddress.sin_port = htons(portNumber);   // store the port number
 
-    // Associate the socket to the port
+    // associate the socket to the port
     if(bind(socketFD, (struct sockaddr *)&serverAddress, sizeof(serverAddress)) < 0)
-        error("SERVER: ERROR on binding\n");
+        error("enc_server error: on binding\n");
 
-    // client connection queue
+    // client connection queue, support up to 5 connections
     listen(socketFD, 5);
 
     return socketFD;
@@ -47,7 +47,7 @@ void sendCode(int socketFD, char* code) {
 
     int status = read(socketFD, buffer, 255); 
     if(status < 0)
-        error("SERVER: ERROR reading from the socket\n");
+        error("enc_server error: reading from the socket\n");
 
     strcpy(clientData, buffer);
     memset(buffer, '\0', sizeof(buffer));
@@ -55,11 +55,11 @@ void sendCode(int socketFD, char* code) {
 
     status = write(socketFD, buffer, strlen(buffer));
     if(status < 0)
-        error("SERVER: ERROR writing to the socket\n");
+        error("enc_server error: writing to the socket\n");
 
     if(strcmp(clientData, code)) {
         close(socketFD);
-        error("SERVER: ERROR server not found\n");
+        error("enc_server error: server not found\n");
     }
 }
 
@@ -72,7 +72,7 @@ int receive(int socketFD, char str[]) {
         memset(buffer, '\0', sizeof(buffer));
         status = read(socketFD, buffer, 255);
         if(status < 0) 
-            error("SERVER: ERROR reading from the socket while receiving\n");
+            error("enc_server error: reading from the socket while receiving\n");
 
         if(strcmp(buffer, "exit") == 0)
             loop = 0; // exit code received, end the loop
@@ -84,31 +84,114 @@ int receive(int socketFD, char str[]) {
 
         status = write(socketFD, buffer, strlen(buffer));
         if(status < 0)
-                error("SERVER: ERROR transmitting ack to the socket after receiving\n");
+                error("enc_server error: transmitting ack to the socket after receiving\n");
     }
 
     return 0;   // everything worked!
 }
 
+int sendCiphertext(int socketFD, char ciphertext[]) {
+    // create a file pointer and open the ciphertext in read only mode
+    FILE* fp = fmemopen(ciphertext, strlen(ciphertext) + 1, "r");  
+
+    char buffer[256];
+    memset(buffer, '\0', sizeof(buffer));
+
+    int status;
+
+    // transmit the file
+    while(fgets(buffer, 255, fp)) {
+        int status = write(socketFD, buffer, strlen(buffer)); // write to the socket
+        if(status < 0)
+            error("enc_server error: writing ciphertext to the socket\n");
+
+        memset(buffer, '\0', sizeof(buffer));
+
+        status = read(socketFD, buffer, 255);
+        if(status < 0)
+            error("enc_server error: reading from the socket while writing ciphertext\n");
+    }
+
+    memset(buffer, '\0', sizeof(buffer));
+    strcpy(buffer, "exit");
+    
+    status = write(socketFD, buffer, strlen(buffer));
+    if(status < 0)
+        error("enc_server error: transmitting exit to the socket\n");
+
+
+    memset(buffer, '\0', sizeof(buffer));
+    status = read(socketFD, buffer, 255);
+    if(status < 0)
+        error("enc_server error: reading from the socket while transmitting\n");
+
+    fclose(fp);
+
+    return 0;   // everything worked!
+}
+
+int asciiToNum(char c) {
+    // space
+    if(c == 32) 
+        return 26;
+
+    return c - 65; // all capital letters
+}
+
+// from keygen.c
+int numToAscii(int num) {
+    // 'Space' is a special case
+    if(num == 26) {
+        return 32;      // 32 = 'Space' on ASCII chart
+    }
+
+    // numbers can be converted to letters as follows:
+    return num + 65;    // 65 = 'A' on ASCII chart
+}
+
+// encodes individual characters given the plaintext and a keyfile
+char encodeChar(char letter, char key) {
+    // (plaintext alphabet position + key alphabet position) % 27, converted to ascii for the ciphertext
+    return numToAscii((asciiToNum(letter) + asciiToNum(key) % 27));
+}
+
+// encodes an entire string given a plaintext, keyfile, and a ciphertext to write to
+void encodeString(char plaintext[], char keyfile[], char ciphertext[]) {
+    int i = -1;
+    do {
+        i++; 
+        if(plaintext[i] != '\0' && plaintext[i] != '\n')
+            ciphertext[i] = encodeChar(plaintext[i], keyfile[i]);
+        else
+            ciphertext[i] = '\0'; // at the end of the plaintext, add on the null terminator
+    
+    }while(plaintext[i] != '\0'); // while the plaintext's current char is not the null terminator
+}
+
 int encrypt(int clientSocketFD) {
     char plaintext[10000];
     char keyfile[10000];
-    // char ciphertext[10000];
+    char ciphertext[10000];
 
     receive(clientSocketFD, plaintext);
     // printf("SERVER: plaintext is: %s\n", plaintext);     // for debugging
     receive(clientSocketFD, keyfile);
     // printf("SERVER: keyfile is: %s\n", keyfile);         // for debugging
+   
+    // encode the plaintext using the keyfile, write to ciphertext
+    encodeString(plaintext, keyfile, ciphertext);
+
+    sendCiphertext(clientSocketFD, ciphertext);
 
     return 0;
 }
 
 int main(int argc, char *argv[]){
     if(argc < 2)
-        error("SERVER: ERROR not enough parameters\n");
+        error("enc_server error: not enough parameters\n");
 
     int clientSocketFD;
-    // Create the socket that will listen for connections
+    // create the socket that will listen for connections
     int socketFD = setupServerSocket(atoi(argv[1]));
 
     socklen_t clientLength;
@@ -119,10 +202,10 @@ int main(int argc, char *argv[]){
         clientLength = sizeof(clientAddress);
         clientSocketFD = accept(socketFD, (struct sockaddr *) &clientAddress, &clientLength);
         if(clientSocketFD < 0)
-            error("SERVER: ERROR on accept\n");
+            error("enc_server error: on accept\n");
 
 
-        printf("SERVER: Connected to client running at host %d port %d\n", 
+        printf("enc_server: Connected to client running at host %d port %d\n", 
                                                     ntohs(clientAddress.sin_addr.s_addr),
                                                     ntohs(clientAddress.sin_port));
 
@@ -130,8 +213,8 @@ int main(int argc, char *argv[]){
             // child process
             sendCode(clientSocketFD, "enc");    // send the code to enc_client (code is 'enc') 
             encrypt(clientSocketFD);            // get the files from the client and encrypt them 
-            exit(0);
             close(clientSocketFD);
+            exit(0);
         }
         else
             close(clientSocketFD);              // parent process

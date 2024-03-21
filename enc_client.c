@@ -6,14 +6,7 @@
 #include <sys/socket.h>     // send(),recv()
 #include <netdb.h>          // gethostbyname()
 
-/**
-* Client code
-* 1. Create a socket and connect to the server specified in the command arugments.
-* 2. Prompt the user for input and send that input as a message to the server.
-* 3. Print the message received from the server and exit the program.
-*/
-
-// Error function used for reporting issues
+// error function used for reporting issues
 void error(const char *msg) { 
     perror(msg); 
     exit(1); 
@@ -21,11 +14,11 @@ void error(const char *msg) {
 
 int fileSize(FILE* fp) {
     fseek(fp, 0L, SEEK_END);
-    int size = (int)ftell(fp); // cast as int
+    int size = (int) ftell(fp);  // cast as int
     if(size < 0)
-        error("CLIENT: ERROR failed to calculate file size\n");
+        error("enc_client error: failed to calculate file size\n");
 
-    fseek(fp, 0L, SEEK_SET); // move back to the beginning of the file
+    fseek(fp, 0L, SEEK_SET);    // move back to the beginning of the file
 
     return size;
 }
@@ -33,9 +26,9 @@ int fileSize(FILE* fp) {
 // checks a file for 'bad' characters, takes in a file pointer
 int checkFile(FILE* fp) {
     if(fp == NULL)
-        error("CLIENT: ERROR null file pointer in checkFile()");
+        error("enc_client error: null file pointer in checkFile()");
 
-    fseek(fp, 0L, SEEK_SET); // beginning of the file
+    fseek(fp, 0L, SEEK_SET);    // beginning of the file
 
     int character;
     while(!feof(fp)) {
@@ -44,24 +37,24 @@ int checkFile(FILE* fp) {
                             && character != ' '
                             && character != '\n'
                             && character != EOF) {
-            return 1; // file is invalid
+            return 1;           // file is invalid
         } 
     }
 
-    fseek(fp, 0L, SEEK_SET); // move back to the beginning of the file
-    return 0; // file is valid
+    fseek(fp, 0L, SEEK_SET);    // move back to the beginning of the file
+    return 0;                   // file is valid
 }
 
-// Set up the socket 
+// set up the socket 
 int setupClientSocket(int portNumber) {
-    // Get the DNS entry for this host name
+    // get the DNS entry for this host name
     struct hostent* hostInfo = gethostbyname("localhost"); 
     if(hostInfo == NULL) 
-        error("CLIENT: ERROR, no such host\n"); 
+        error("enc_client error:, no such host\n"); 
 
     int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
     if(socketFD < 0)
-        error("CLIENT: ERROR opening socket");
+        error("enc_client error: opening socket");
 
     struct sockaddr_in serverAddress;
 
@@ -71,14 +64,15 @@ int setupClientSocket(int portNumber) {
     serverAddress.sin_family = AF_INET;           // address should be network capable
     serverAddress.sin_port = htons(portNumber);   // store the port number
 
-    // Copy the first IP address from the DNS entry to sin_addr.s_addr
+    // copy the first IP address from the DNS entry to sin_addr.s_addr
     memcpy((char*)&serverAddress.sin_addr.s_addr, 
                 hostInfo->h_addr_list[0],
                 hostInfo->h_length);
 
-    // Connect to server
-    if(connect(socketFD, (struct sockaddr*)&serverAddress, sizeof(serverAddress)) < 0)
-        error("CLIENT: ERROR connecting");
+    // connect to server
+    if(connect(socketFD, (struct sockaddr*) &serverAddress, sizeof(serverAddress)) < 0) {
+        fprintf(stderr, "enc_client error: could not contact enc_server on port %d", portNumber);
+    }
 
     return socketFD;
 }
@@ -90,20 +84,21 @@ void connectEncServer(int socketFD, char* code) {
 
     int status = write(socketFD, buffer, strlen(buffer)); // write to the socket
     if(status < 0)
-        error("CLIENT: ERROR writing to the socket\n");
+        error("enc_client error: writing to the socket\n");
 
     memset(buffer, '\0', sizeof(buffer));
 
     status = read(socketFD, buffer, 255);
     if(status < 0)
-        error("CLIENT: ERROR reading from the socket\n");
+        error("enc_client error: reading from the socket\n");
 
     if(strcmp(buffer, code)) {
         close(socketFD);
-        error("CLIENT: ERROR code did not match\n");
+        error("enc_client error: code did not match\n");
     }
 }
 
+// transmits the file to the provided socket
 int transmit(int socketFD, FILE* fp) {
     char buffer[256];
     memset(buffer, '\0', sizeof(buffer));
@@ -114,13 +109,13 @@ int transmit(int socketFD, FILE* fp) {
     while(fgets(buffer, 255, fp)) {
         int status = write(socketFD, buffer, strlen(buffer));
         if(status < 0)
-            error("CLIENT: ERROR transmitting file to the socket\n");
+            error("enc_client error: transmitting file to the socket\n");
 
         memset(buffer, '\0', sizeof(buffer));
 
         status = read(socketFD, buffer, 255);
         if(status < 0)
-            error("CLIENT: ERROR reading from the socket while transmitting\n");
+            error("enc_client error: reading from the socket while transmitting\n");
     }
 
     memset(buffer, '\0', sizeof(buffer));
@@ -128,13 +123,13 @@ int transmit(int socketFD, FILE* fp) {
     
     status = write(socketFD, buffer, strlen(buffer));
     if(status < 0)
-        error("CLIENT: ERROR transmitting exit to the socket\n");
+        error("enc_client error: transmitting exit to the socket\n");
 
 
     memset(buffer, '\0', sizeof(buffer));
     status = read(socketFD, buffer, 255);
     if(status < 0)
-        error("CLIENT: ERROR reading from the socket while transmitting\n");
+        error("enc_client error: reading from the socket while transmitting\n");
 
     return 0;   // everything worked!
 }
@@ -148,7 +143,7 @@ int receive(int socketFD, char str[]) {
         memset(buffer, '\0', sizeof(buffer));
         status = read(socketFD, buffer, 255);
         if(status < 0) 
-            error("CLIENT: ERROR reading from the socket while receiving\n");
+            error("enc_client error: reading from the socket while receiving\n");
 
         if(strcmp(buffer, "exit") == 0)
             loop = 0; // exit code received, end the loop
@@ -160,7 +155,7 @@ int receive(int socketFD, char str[]) {
 
         status = write(socketFD, buffer, strlen(buffer));
         if(status < 0)
-                error("CLIENT: ERROR transmitting ack to the socket after receiving\n");
+                error("enc_client error: transmitting ack to the socket after receiving\n");
     }
 
     return 0;   // everything worked!
@@ -169,7 +164,7 @@ int receive(int socketFD, char str[]) {
 int main(int argc, char *argv[]) {
     // check for correct number of parameters
     if(argc < 3)
-        error("CLIENT: ERROR not enough parameters\n");
+        error("enc_client error: not enough parameters\n");
     
     FILE *plaintextFP, *keyfileFP;  // file pointers
 
@@ -178,21 +173,21 @@ int main(int argc, char *argv[]) {
     keyfileFP = fopen(argv[2], "r");
 
     if(plaintextFP == NULL)
-        error("CLIENT: ERROR opening the plaintext file\n");
+        error("enc_client error: opening the plaintext file\n");
     if(keyfileFP == NULL)
-        error("CLIENT: ERROR opening the key file\n");
+        error("enc_client error: opening the key file\n");
 
     // check if the plaintext is larger than the key file
     if(fileSize(plaintextFP) >= fileSize(keyfileFP)) {
-        fprintf(stderr, "CLIENT: ERROR key '%s' is too short\n", argv[2]);
+        fprintf(stderr, "enc_client error: key '%s' is too short\n", argv[2]);
         exit(1);
     }
 
     // check both files for invalid characters (function will return 1)
     if(checkFile(plaintextFP))
-        error("CLIENT: ERROR invalid character in plaintext\n");
+        error("enc_client error: invalid character in plaintext\n");
     if(checkFile(keyfileFP))
-        error("CLIENT: ERROR invalid character in key file\n");
+        error("enc_client error: invalid character in key file\n");
 
     // setup and connect to the socket
     int socketFD = setupClientSocket(atoi(argv[3]));
