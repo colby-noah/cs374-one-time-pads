@@ -71,7 +71,7 @@ int setupClientSocket(int portNumber) {
 
     // connect to server
     if(connect(socketFD, (struct sockaddr*) &serverAddress, sizeof(serverAddress)) < 0) {
-        fprintf(stderr, "enc_client error: could not contact enc_server on port %d", portNumber);
+        fprintf(stderr, "enc_client error: could not contact enc_server on port %d\n", portNumber);
     }
 
     return socketFD;
