@@ -53,8 +53,7 @@ int checkFile(FILE* fp) {
 }
 
 // Set up the socket 
-int setupSocket(int portNumber) {
-
+int setupClientSocket(int portNumber) {
     // Get the DNS entry for this host name
     struct hostent* hostInfo = gethostbyname("localhost"); 
     if(hostInfo == NULL) 
@@ -63,11 +62,6 @@ int setupSocket(int portNumber) {
     int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
     if(socketFD < 0)
         error("CLIENT: ERROR opening socket");
-
-
-    // bzero((char *) &serverAddress, sizeof(serverAddress));
-    // copy the server ip into the hostInfo ip, this line honestly scares me and just kinda works
-    // bcopy((char*)hostInfo->h_addr, (char*)&serverAddress->sin_addr->sin_addr, hostInfo->h_length);
 
     struct sockaddr_in serverAddress;
 
@@ -201,7 +195,7 @@ int main(int argc, char *argv[]) {
         error("CLIENT: ERROR invalid character in key file\n");
 
     // setup and connect to the socket
-    int socketFD = setupSocket(atoi(argv[3]));
+    int socketFD = setupClientSocket(atoi(argv[3]));
 
     // listen for code from enc_server, exits if wrong code
     connectEncServer(socketFD, "enc");
