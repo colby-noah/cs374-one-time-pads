@@ -189,8 +189,10 @@ int main(int argc, char *argv[]) {
         error("CLIENT: ERROR opening the key file\n");
 
     // check if the plaintext is larger than the key file
-    if(fileSize(plaintextFP) >= fileSize(keyfileFP))
-        error("CLIENT: ERROR plaintext file is larger than the key file\n");
+    if(fileSize(plaintextFP) >= fileSize(keyfileFP)) {
+        fprintf(stderr, "CLIENT: ERROR key '%s' is too short\n", argv[2]);
+        exit(1);
+    }
 
     // check both files for invalid characters (function will return 1)
     if(checkFile(plaintextFP))
