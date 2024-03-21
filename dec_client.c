@@ -72,6 +72,7 @@ int setupClientSocket(int portNumber) {
     // connect to server
     if(connect(socketFD, (struct sockaddr*) &serverAddress, sizeof(serverAddress)) < 0) {
         fprintf(stderr, "dec_client error: could not contact dec_server on port %d\n", portNumber);
+        exit(1);
     }
 
     return socketFD;
