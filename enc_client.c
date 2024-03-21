@@ -201,7 +201,7 @@ int main(int argc, char *argv[]) {
     fclose(plaintextFP);
     fclose(keyfileFP);
 
-    char ciphertext[10000];
+    char ciphertext[999999];
     receive(socketFD, ciphertext);
 
     // Close the socket

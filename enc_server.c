@@ -168,9 +168,9 @@ void encodeString(char plaintext[], char keyfile[], char ciphertext[]) {
 }
 
 int encrypt(int clientSocketFD) {
-    char plaintext[10000];
-    char keyfile[10000];
-    char ciphertext[10000];
+    char plaintext[999999];
+    char keyfile[999999];
+    char ciphertext[999999];
 
     receive(clientSocketFD, plaintext);
     // printf("SERVER: plaintext is: %s\n", plaintext);     // for debugging

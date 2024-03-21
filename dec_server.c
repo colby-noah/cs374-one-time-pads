@@ -174,9 +174,9 @@ void decodeString(char plaintext[], char keyfile[], char ciphertext[]) {
 }
 
 int decrypt(int clientSocketFD) {
-    char plaintext[10000];
-    char keyfile[10000];
-    char ciphertext[10000];
+    char plaintext[999999];
+    char keyfile[999999];
+    char ciphertext[999999];
 
     receive(clientSocketFD, ciphertext);
     // printf("SERVER: ciphertext is: %s\n", ciphertext);   // for debugging
