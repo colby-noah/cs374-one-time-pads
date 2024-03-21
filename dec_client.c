@@ -184,10 +184,8 @@ int main(int argc, char *argv[]) {
     }
 
     // check both files for invalid characters (function will return 1)
-    /*
     if(checkFile(ciphertextFP))
         error("dec_client error: invalid character in ciphertext\n");
-    */
     if(checkFile(keyfileFP))
         error("dec_client error: invalid character in key file\n");
 

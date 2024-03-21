@@ -30,7 +30,7 @@ int setupServerSocket(int portNumber) {
     serverAddress.sin_port = htons(portNumber);   // store the port number
 
     // associate the socket to the port
-    if(bind(socketFD, (struct sockaddr *)&serverAddress, sizeof(serverAddress)) < 0)
+    if(bind(socketFD, (struct sockaddr *) &serverAddress, sizeof(serverAddress)) < 0)
         error("enc_server error: on binding\n");
 
     // client connection queue, support up to 5 connections
@@ -141,18 +141,17 @@ int asciiToNum(char c) {
 // from keygen.c
 int numToAscii(int num) {
     // 'Space' is a special case
-    if(num == 26) {
+    if(num == 26) 
         return 32;      // 32 = 'Space' on ASCII chart
-    }
 
     // numbers can be converted to letters as follows:
     return num + 65;    // 65 = 'A' on ASCII chart
 }
 
-// encodes individual characters given the plaintext and a keyfile
+// encodes individual characters given the plaintext letter and a key
 char encodeChar(char letter, char key) {
     // (plaintext alphabet position + key alphabet position) % 27, converted to ascii for the ciphertext
-    return numToAscii((asciiToNum(letter) + asciiToNum(key) % 27));
+    return numToAscii((asciiToNum(letter) + asciiToNum(key)) % 27);
 }
 
 // encodes an entire string given a plaintext, keyfile, and a ciphertext to write to
