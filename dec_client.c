@@ -94,7 +94,7 @@ void connectDecServer(int socketFD, char* code) {
 
     if(strcmp(buffer, code)) {
         close(socketFD);
-        error("dec_client error: code did not match\n");
+        error("dec_client error: connection rejected, code does not match\n");
     }
 }
 

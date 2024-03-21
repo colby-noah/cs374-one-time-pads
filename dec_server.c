@@ -59,7 +59,7 @@ void sendCode(int socketFD, char* code) {
 
     if(strcmp(clientData, code)) {
         close(socketFD);
-        error("dec_server error: server not found\n");
+        error("dec_server error: connection rejected, code does not match\n");
     }
 }
 

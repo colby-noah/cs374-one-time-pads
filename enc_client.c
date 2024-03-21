@@ -94,7 +94,7 @@ void connectEncServer(int socketFD, char* code) {
 
     if(strcmp(buffer, code)) {
         close(socketFD);
-        error("enc_client error: code did not match\n");
+        error("enc_client error: connection rejected, code does not match\n");
     }
 }
 
