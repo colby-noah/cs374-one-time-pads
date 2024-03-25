@@ -1,17 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <signal.h>
-
-// error function used for reporting issues
-void error(const char *msg) {
-    perror(msg);
-    exit(1);
-} 
+#include "common.h"         // custom header containing shared functions
 
 // set up the socket 
 int setupServerSocket(int portNumber) {
@@ -63,33 +50,6 @@ void sendCode(int socketFD, char* code) {
     }
 }
 
-int receive(int socketFD, char str[]) {
-    char buffer[256];
-    int loop = 1;
-    int status;
-
-    while(loop) {
-        memset(buffer, '\0', sizeof(buffer));
-        status = read(socketFD, buffer, 255);
-        if(status < 0) 
-            error("dec_server error: reading from the socket while receiving\n");
-
-        if(strcmp(buffer, "exit") == 0)
-            loop = 0; // exit code received, end the loop
-        else
-            strcat(str, buffer); // print the data received
-        
-        memset(buffer, '\0', sizeof(buffer));
-        strcpy(buffer, "ack");  // acknowledge transmission was received
-
-        status = write(socketFD, buffer, strlen(buffer));
-        if(status < 0)
-                error("dec_server error: transmitting ack to the socket after receiving\n");
-    }
-
-    return 0;   // everything worked!
-}
-
 int sendPlaintext(int socketFD, char plaintext[]) {
     // create a file pointer and open the plaintext in read only mode
     FILE* fp = fmemopen(plaintext, strlen(plaintext) + 1, "r");  
@@ -130,24 +90,6 @@ int sendPlaintext(int socketFD, char plaintext[]) {
     return 0;   // everything worked!
 }
 
-int asciiToNum(char c) {
-    // space
-    if(c == 32) 
-        return 26;
-
-    return c - 65; // all capital letters
-}
-
-// from keygen.c
-int numToAscii(int num) {
-    // 'Space' is a special case
-    if(num == 26)
-        return 32;      // 32 = 'Space' on ASCII chart
-
-    // numbers can be converted to letters as follows:
-    return num + 65;    // 65 = 'A' on ASCII chart
-}
-
 // decodes individual characters given the cipher and a key
 char decodeChar(char cipher, char key) {
     char letter;
@@ -178,9 +120,9 @@ int decrypt(int clientSocketFD) {
     char keyfile[999999];
     char ciphertext[999999];
 
-    receive(clientSocketFD, ciphertext);
+    receive(clientSocketFD, ciphertext, "dec_server");
     // printf("SERVER: ciphertext is: %s\n", ciphertext);   // for debugging
-    receive(clientSocketFD, keyfile);
+    receive(clientSocketFD, keyfile, "dec_server");
     // printf("SERVER: keyfile is: %s\n", keyfile);         // for debugging
    
     // decode the plaintext using the keyfile, write to ciphertext

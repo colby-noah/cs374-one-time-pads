@@ -1,15 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-
-int numToAscii(int num) {
-    // 'Space' is a special case
-    if(num == 26) 
-        return 32;      // 32 = 'Space' on ASCII chart
-
-    // numbers can be converted to letters as follows:
-    return num + 65;    // 65 = 'A' on ASCII chart
-}
+#include "common.h"         // custom header containing shared functions
 
 int main(int argc, char* argv[]) {
     // check if the user entered an argument
