@@ -73,6 +73,51 @@ int fileSize(FILE* fp) {
     return size;
 }
 
+// writes the file to the provided socket
+int transmitFile(int socketFD, FILE* fp, char source[]) {
+    char buffer[256];
+    memset(buffer, '\0', sizeof(buffer));
+
+    int status;
+
+    // transmit the file
+    while(fgets(buffer, 255, fp)) {
+        int status = write(socketFD, buffer, strlen(buffer));
+        if(status < 0) {
+            fprintf(stderr, "%s error: transmitting file to the socket\n", source);
+            exit(1);
+        }
+
+        memset(buffer, '\0', sizeof(buffer));
+
+        status = read(socketFD, buffer, 255);
+        if(status < 0) {
+            fprintf(stderr, "%s error: reading from the socket while transmitting\n", source); 
+            exit(1);
+        }
+    }
+
+    memset(buffer, '\0', sizeof(buffer));
+    strcpy(buffer, "exit");
+    
+    status = write(socketFD, buffer, strlen(buffer));
+
+    if(status < 0) {
+        fprintf(stderr, "%s error: transmitting exit to the socket\n", source); 
+        exit(1);
+    }
+
+    memset(buffer, '\0', sizeof(buffer));
+    status = read(socketFD, buffer, 255);
+    if(status < 0) {
+        fprintf(stderr, "%s error: reading from the socket while transmitting\n", source);
+        exit(1);
+    }
+
+    return 0;   // everything worked!
+}
+
+
 /*      CLIENT FUNCTIONS      */
 // set up the socket 
 int setupClientSocket(int portNumber, char source[]) {
@@ -137,50 +182,6 @@ void connectServer(int socketFD, char* code, char source[]) {
     }
 }
 
-// transmits the file to the provided socket
-int transmit(int socketFD, FILE* fp, char source[]) {
-    char buffer[256];
-    memset(buffer, '\0', sizeof(buffer));
-
-    int status;
-
-    // transmit the file
-    while(fgets(buffer, 255, fp)) {
-        int status = write(socketFD, buffer, strlen(buffer));
-        if(status < 0) {
-            fprintf(stderr, "%s error: transmitting file to the socket\n", source);
-            exit(1);
-        }
-
-        memset(buffer, '\0', sizeof(buffer));
-
-        status = read(socketFD, buffer, 255);
-        if(status < 0) {
-            fprintf(stderr, "%s error: reading from the socket while transmitting\n", source); 
-            exit(1);
-        }
-    }
-
-    memset(buffer, '\0', sizeof(buffer));
-    strcpy(buffer, "exit");
-    
-    status = write(socketFD, buffer, strlen(buffer));
-
-    if(status < 0) {
-        fprintf(stderr, "%s error: transmitting exit to the socket\n", source); 
-        exit(1);
-    }
-
-    memset(buffer, '\0', sizeof(buffer));
-    status = read(socketFD, buffer, 255);
-    if(status < 0) {
-        fprintf(stderr, "%s error: reading from the socket while transmitting\n", source);
-        exit(1);
-    }
-
-    return 0;   // everything worked!
-}
-
 // receives from the provided socket and stores results in str
 int receive(int socketFD, char str[], char source[]) {
     char buffer[256];
@@ -212,4 +213,65 @@ int receive(int socketFD, char str[], char source[]) {
     }
 
     return 0;   // everything worked!
+}
+
+/*      SERVER FUNCTIONS      */
+// set up the socket 
+int setupServerSocket(int portNumber, char source[]) {
+    // create the socket that will listen for connections
+    int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
+    if(socketFD < 0) {
+        fprintf(stderr, "%s error: opening socket\n", source);
+        exit(1);
+    }
+
+    struct sockaddr_in serverAddress;
+
+    // clear out the address struct
+    memset((char*) &serverAddress, '\0', sizeof(serverAddress));
+
+    serverAddress.sin_family = AF_INET;           // address should be network capable
+    serverAddress.sin_addr.s_addr = INADDR_ANY;
+    serverAddress.sin_port = htons(portNumber);   // store the port number
+
+    // associate the socket to the port
+    if(bind(socketFD, (struct sockaddr *) &serverAddress, sizeof(serverAddress)) < 0) {
+        fprintf(stderr, "%s error: on binding\n", source);
+        exit(1);
+    }
+
+    // client connection queue, support up to 5 connections
+    listen(socketFD, 5);
+
+    return socketFD;
+}
+
+// send the provided code to the socket
+void sendCode(int socketFD, char* code, char source[]) {
+    char buffer[256];
+    char clientData[256];
+
+    memset(buffer, '\0', sizeof(buffer));
+
+    int status = read(socketFD, buffer, 255); 
+    if(status < 0) {
+        fprintf(stderr, "%s error: reading from the socket\n", source);
+        exit(1);
+    }
+
+    strcpy(clientData, buffer);
+    memset(buffer, '\0', sizeof(buffer));
+    strcpy(buffer, code);
+
+    status = write(socketFD, buffer, strlen(buffer));
+    if(status < 0) {
+        fprintf(stderr, "%s error: writing to the socket\n", source);
+        exit(1);
+    }
+
+    if(strcmp(clientData, code)) {
+        close(socketFD);
+        fprintf(stderr, "%s error: connection rejected, code does not match\n", source);
+        exit(1);
+    }
 }

@@ -23,10 +23,14 @@ int main(int argc, char *argv[]) {
     }
 
     // check both files for invalid characters (function will return 1)
-    if(hasBadChar(plaintextFP, "enc_client"))
-        error("enc_client error: invalid character in plaintext\n");
-    if(hasBadChar(keyfileFP, "enc_client"))
-        error("enc_client error: invalid character in key file\n");
+    if(hasBadChar(plaintextFP, "enc_client")) {
+        fprintf(stderr, "enc_client error: invalid character in %s\n", argv[1]);
+        exit(1);
+    }
+    if(hasBadChar(keyfileFP, "enc_client")) {
+        fprintf(stderr, "enc_client error: invalid character in %s\n", argv[2]);
+        exit(1);
+    }
 
     // setup and connect to the socket
     int socketFD = setupClientSocket(atoi(argv[3]), "enc_client");
@@ -34,8 +38,8 @@ int main(int argc, char *argv[]) {
     // listen for code from enc_server, exits if code does not match
     connectServer(socketFD, "enc", "enc_client");
 
-    transmit(socketFD, plaintextFP, "enc_client");
-    transmit(socketFD, keyfileFP, "enc_client");
+    transmitFile(socketFD, plaintextFP, "enc_client");
+    transmitFile(socketFD, keyfileFP, "enc_client");
 
     fclose(plaintextFP);
     fclose(keyfileFP);

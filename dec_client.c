@@ -23,10 +23,14 @@ int main(int argc, char *argv[]) {
     }
 
     // check both files for invalid characters (function will return 1)
-    if(hasBadChar(ciphertextFP, "dec_client"))
-        error("dec_client error: invalid character in ciphertext\n");
-    if(hasBadChar(keyfileFP, "dec_client"))
-        error("dec_client error: invalid character in key file\n");
+    if(hasBadChar(ciphertextFP, "dec_client")) {
+        fprintf(stderr, "dec_client error: invalid character in %s\n", argv[1]);
+        exit(1);
+    }
+    if(hasBadChar(keyfileFP, "dec_client")) {
+        fprintf(stderr, "dec_client error: invalid character in %s\n", argv[2]);
+        exit(1);
+    }
 
     // setup and connect to the socket
     int socketFD = setupClientSocket(atoi(argv[3]), "dec_client");
@@ -34,8 +38,8 @@ int main(int argc, char *argv[]) {
     // listen for code from dec_server, exits if code does not match
     connectServer(socketFD, "dec", "dec_client");
 
-    transmit(socketFD, ciphertextFP, "dec_client");
-    transmit(socketFD, keyfileFP, "dec_client");
+    transmitFile(socketFD, ciphertextFP, "dec_client");
+    transmitFile(socketFD, keyfileFP, "dec_client");
 
     fclose(ciphertextFP);
     fclose(keyfileFP);

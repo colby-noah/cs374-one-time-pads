@@ -1,95 +1,5 @@
 #include "common.h"         // custom header containing shared functions
 
-// set up the socket 
-int setupServerSocket(int portNumber) {
-    // create the socket that will listen for connections
-    int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
-    if(socketFD < 0)
-        error("enc_server error: opening socket");
-
-    struct sockaddr_in serverAddress;
-
-    // clear out the address struct
-    memset((char*) &serverAddress, '\0', sizeof(serverAddress));
-
-    serverAddress.sin_family = AF_INET;           // address should be network capable
-    serverAddress.sin_addr.s_addr = INADDR_ANY;
-    serverAddress.sin_port = htons(portNumber);   // store the port number
-
-    // associate the socket to the port
-    if(bind(socketFD, (struct sockaddr *) &serverAddress, sizeof(serverAddress)) < 0)
-        error("enc_server error: on binding\n");
-
-    // client connection queue, support up to 5 connections
-    listen(socketFD, 5);
-
-    return socketFD;
-}
-
-void sendCode(int socketFD, char* code) {
-    char buffer[256];
-    char clientData[256];
-
-    memset(buffer, '\0', sizeof(buffer));
-
-    int status = read(socketFD, buffer, 255); 
-    if(status < 0)
-        error("enc_server error: reading from the socket\n");
-
-    strcpy(clientData, buffer);
-    memset(buffer, '\0', sizeof(buffer));
-    strcpy(buffer, code);
-
-    status = write(socketFD, buffer, strlen(buffer));
-    if(status < 0)
-        error("enc_server error: writing to the socket\n");
-
-    if(strcmp(clientData, code)) {
-        close(socketFD);
-        error("enc_server error: connection rejected, code does not match\n");
-    }
-}
-
-int sendCiphertext(int socketFD, char ciphertext[]) {
-    // create a file pointer and open the ciphertext in read only mode
-    FILE* fp = fmemopen(ciphertext, strlen(ciphertext) + 1, "r");  
-
-    char buffer[256];
-    memset(buffer, '\0', sizeof(buffer));
-
-    int status;
-
-    // transmit the file
-    while(fgets(buffer, 255, fp)) {
-        int status = write(socketFD, buffer, strlen(buffer)); // write to the socket
-        if(status < 0)
-            error("enc_server error: writing ciphertext to the socket\n");
-
-        memset(buffer, '\0', sizeof(buffer));
-
-        status = read(socketFD, buffer, 255);
-        if(status < 0)
-            error("enc_server error: reading from the socket while writing ciphertext\n");
-    }
-
-    memset(buffer, '\0', sizeof(buffer));
-    strcpy(buffer, "exit");
-    
-    status = write(socketFD, buffer, strlen(buffer));
-    if(status < 0)
-        error("enc_server error: transmitting exit to the socket\n");
-
-
-    memset(buffer, '\0', sizeof(buffer));
-    status = read(socketFD, buffer, 255);
-    if(status < 0)
-        error("enc_server error: reading from the socket while transmitting\n");
-
-    fclose(fp);
-
-    return 0;   // everything worked!
-}
-
 // encodes individual characters given the plaintext letter and a key
 char encodeChar(char letter, char key) {
     // (plaintext alphabet position + key alphabet position) % 27, converted to ascii for the ciphertext
@@ -122,7 +32,11 @@ int encrypt(int clientSocketFD) {
     // encode the plaintext using the keyfile, write to ciphertext
     encodeString(plaintext, keyfile, ciphertext);
 
-    sendCiphertext(clientSocketFD, ciphertext);
+    FILE* ctxtFP = fmemopen(ciphertext, strlen(ciphertext), "r");
+    if(ctxtFP == NULL)
+        error("enc_server error: creating ciphertext file pointer\n");
+
+    transmitFile(clientSocketFD, ctxtFP, "enc_server");
 
     return 0;
 }
@@ -133,7 +47,7 @@ int main(int argc, char *argv[]){
 
     int clientSocketFD;
     // create the socket that will listen for connections
-    int socketFD = setupServerSocket(atoi(argv[1]));
+    int socketFD = setupServerSocket(atoi(argv[1]), "enc_server");
 
     socklen_t clientLength;
     struct sockaddr_in clientAddress;
@@ -152,7 +66,7 @@ int main(int argc, char *argv[]){
 
         if(fork() == 0) {
             // child process
-            sendCode(clientSocketFD, "enc");    // send the code to enc_client (code is 'enc') 
+            sendCode(clientSocketFD, "enc", "enc_server");    // send the code to enc_client (code is 'enc') 
             encrypt(clientSocketFD);            // get the files from the client and encrypt them 
             close(clientSocketFD);
             exit(0);

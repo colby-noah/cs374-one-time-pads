@@ -1,95 +1,5 @@
 #include "common.h"         // custom header containing shared functions
 
-// set up the socket 
-int setupServerSocket(int portNumber) {
-    // create the socket that will listen for connections
-    int socketFD = socket(AF_INET, SOCK_STREAM, 0); 
-    if(socketFD < 0)
-        error("dec_server error: opening socket");
-
-    struct sockaddr_in serverAddress;
-
-    // clear out the address struct
-    memset((char*) &serverAddress, '\0', sizeof(serverAddress));
-
-    serverAddress.sin_family = AF_INET;           // address should be network capable
-    serverAddress.sin_addr.s_addr = INADDR_ANY;
-    serverAddress.sin_port = htons(portNumber);   // store the port number
-
-    // associate the socket to the port
-    if(bind(socketFD, (struct sockaddr *) &serverAddress, sizeof(serverAddress)) < 0)
-        error("dec_server error: on binding\n");
-
-    // client connection queue, support up to 5 connections
-    listen(socketFD, 5);
-
-    return socketFD;
-}
-
-void sendCode(int socketFD, char* code) {
-    char buffer[256];
-    char clientData[256];
-
-    memset(buffer, '\0', sizeof(buffer));
-
-    int status = read(socketFD, buffer, 255); 
-    if(status < 0)
-        error("dec_server error: reading from the socket\n");
-
-    strcpy(clientData, buffer);
-    memset(buffer, '\0', sizeof(buffer));
-    strcpy(buffer, code);
-
-    status = write(socketFD, buffer, strlen(buffer));
-    if(status < 0)
-        error("dec_server error: writing to the socket\n");
-
-    if(strcmp(clientData, code)) {
-        close(socketFD);
-        error("dec_server error: connection rejected, code does not match\n");
-    }
-}
-
-int sendPlaintext(int socketFD, char plaintext[]) {
-    // create a file pointer and open the plaintext in read only mode
-    FILE* fp = fmemopen(plaintext, strlen(plaintext) + 1, "r");  
-
-    char buffer[256];
-    memset(buffer, '\0', sizeof(buffer));
-
-    int status;
-
-    // transmit the file
-    while(fgets(buffer, 255, fp)) {
-        int status = write(socketFD, buffer, strlen(buffer)); // write to the socket
-        if(status < 0)
-            error("dec_server error: writing plaintext to the socket\n");
-
-        memset(buffer, '\0', sizeof(buffer));
-
-        status = read(socketFD, buffer, 255);
-        if(status < 0)
-            error("dec_server error: reading from the socket while writing plaintext\n");
-    }
-
-    memset(buffer, '\0', sizeof(buffer));
-    strcpy(buffer, "exit");
-    
-    status = write(socketFD, buffer, strlen(buffer));
-    if(status < 0)
-        error("dec_server error: transmitting exit to the socket\n");
-
-
-    memset(buffer, '\0', sizeof(buffer));
-    status = read(socketFD, buffer, 255);
-    if(status < 0)
-        error("dec_server error: reading from the socket while transmitting\n");
-
-    fclose(fp);
-
-    return 0;   // everything worked!
-}
-
 // decodes individual characters given the cipher and a key
 char decodeChar(char cipher, char key) {
     char letter;
@@ -128,7 +38,11 @@ int decrypt(int clientSocketFD) {
     // decode the plaintext using the keyfile, write to ciphertext
     decodeString(plaintext, keyfile, ciphertext);
 
-    sendPlaintext(clientSocketFD, plaintext);
+    FILE* ptxtFP = fmemopen(plaintext, strlen(ciphertext), "r");
+    if(ptxtFP == NULL)
+        error("dec_server error: creating plaintext file pointer\n");
+
+    transmitFile(clientSocketFD, ptxtFP, "dec_server");
 
     return 0;
 }
@@ -139,7 +53,7 @@ int main(int argc, char *argv[]){
 
     int clientSocketFD;
     // create the socket that will listen for connections
-    int socketFD = setupServerSocket(atoi(argv[1]));
+    int socketFD = setupServerSocket(atoi(argv[1]), "dec_server");
 
     socklen_t clientLength;
     struct sockaddr_in clientAddress;
@@ -158,7 +72,7 @@ int main(int argc, char *argv[]){
 
         if(fork() == 0) {
             // child process
-            sendCode(clientSocketFD, "dec");    // send the code to dec_client (code is 'dec') 
+            sendCode(clientSocketFD, "dec", "dec_server");    // send the code to dec_client (code is 'dec') 
             decrypt(clientSocketFD);            // get the files from the client and decrypt them 
             close(clientSocketFD);
             exit(0);
