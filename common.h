@@ -2,13 +2,12 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
+#include <string.h>         // strcmp(), strcpy()
+#include <unistd.h>         // fork()
 #include <sys/types.h>      // ssize_t
-#include <sys/socket.h>     // send(),recv()
-#include <netinet/in.h>
+#include <sys/socket.h>     // accept()
 #include <netdb.h>          // gethostbyname()
-#include <signal.h>
+#include <signal.h>         // signal(), in server.c files
 #include <time.h>           // for keygen.c
 
 // error function used for reporting issues

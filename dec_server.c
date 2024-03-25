@@ -57,7 +57,7 @@ int main(int argc, char *argv[]){
 
     socklen_t clientLength;
     struct sockaddr_in clientAddress;
-    signal(SIGCHLD, SIG_IGN);
+    signal(SIGCHLD, SIG_IGN);   // setup a signal handler to ignore when a child process terminates
 
     while(1) {
         clientLength = sizeof(clientAddress);
@@ -65,20 +65,19 @@ int main(int argc, char *argv[]){
         if(clientSocketFD < 0)
             error("dec_server error: on accept\n");
 
-
         printf("dec_server: Connected to client running at host %d port %d\n", 
                                                     ntohs(clientAddress.sin_addr.s_addr),
                                                     ntohs(clientAddress.sin_port));
 
         if(fork() == 0) {
             // child process
-            sendCode(clientSocketFD, "dec", "dec_server");    // send the code to dec_client (code is 'dec') 
-            decrypt(clientSocketFD);            // get the files from the client and decrypt them 
+            sendCode(clientSocketFD, "dec", "dec_server");      // send the code to dec_client (code is 'dec') 
+            decrypt(clientSocketFD);                            // get the files from the client and decrypt them 
             close(clientSocketFD);
             exit(0);
         }
         else
-            close(clientSocketFD);              // parent process
+            close(clientSocketFD);  // parent process
     }
 
     close(socketFD);

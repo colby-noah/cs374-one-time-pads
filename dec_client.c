@@ -7,7 +7,7 @@ int main(int argc, char *argv[]) {
     
     FILE *ciphertextFP, *keyfileFP;  // file pointers
 
-    // attempt to open both files in read only mode
+    // open both files in read only mode
     ciphertextFP = fopen(argv[1], "r");
     keyfileFP = fopen(argv[2], "r");
 
@@ -32,12 +32,13 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
 
-    // setup and connect to the socket
+    // setup the client socket 
     int socketFD = setupClientSocket(atoi(argv[3]), "dec_client");
 
     // listen for code from dec_server, exits if code does not match
     connectServer(socketFD, "dec", "dec_client");
 
+    // write the ciphertext and keyfile to the socket
     transmitFile(socketFD, ciphertextFP, "dec_client");
     transmitFile(socketFD, keyfileFP, "dec_client");
 
@@ -47,7 +48,6 @@ int main(int argc, char *argv[]) {
     char plaintext[999999];
     receive(socketFD, plaintext, "dec_client");
 
-    // Close the socket
     close(socketFD); 
 
     printf("%s\n", plaintext);

@@ -51,7 +51,7 @@ int main(int argc, char *argv[]){
 
     socklen_t clientLength;
     struct sockaddr_in clientAddress;
-    signal(SIGCHLD, SIG_IGN);
+    signal(SIGCHLD, SIG_IGN);   // setup a signal handler to ignore when a child process terminates
 
     while(1) {
         clientLength = sizeof(clientAddress);
@@ -66,13 +66,13 @@ int main(int argc, char *argv[]){
 
         if(fork() == 0) {
             // child process
-            sendCode(clientSocketFD, "enc", "enc_server");    // send the code to enc_client (code is 'enc') 
-            encrypt(clientSocketFD);            // get the files from the client and encrypt them 
+            sendCode(clientSocketFD, "enc", "enc_server");      // send the code to enc_client (code is 'enc') 
+            encrypt(clientSocketFD);                            // get the files from the client and encrypt them 
             close(clientSocketFD);
             exit(0);
         }
         else
-            close(clientSocketFD);              // parent process
+            close(clientSocketFD);  // parent process
     }
 
     close(socketFD);
