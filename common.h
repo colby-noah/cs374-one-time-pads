@@ -6,6 +6,7 @@
 #include <unistd.h>         // fork()
 #include <sys/types.h>      // ssize_t
 #include <sys/socket.h>     // accept()
+#include <netinet/in.h>     // sockaddr_in
 #include <netdb.h>          // gethostbyname()
 #include <signal.h>         // signal(), in server.c files
 #include <time.h>           // for keygen.c
